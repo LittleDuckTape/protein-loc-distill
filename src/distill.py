@@ -21,6 +21,7 @@ Soft targets are cross-fitted: each training protein gets its teacher prediction
 head trained on the OTHER training folds, so targets are not overconfident copies of labels.
 
 Usage:  python src/distill.py --emb /content/drive/MyDrive/pld_emb --out results
+        add --thresholds tuned for per-class decision thresholds chosen on the validation split
 Outputs in --out: distill_runs.csv, distill_summary.csv, distill_stats.txt,
                   fig_distill_macro_f1.png
 """
@@ -81,8 +82,22 @@ def train(X, Y, soft, tr, va, seed, device, alpha=1.0, T=2.0, hidden=256,
         return model(Xt).cpu().numpy()            # logits for ALL proteins
 
 
-def metrics(Y, logits):
-    P = (logits > 0).astype(int)                  # sigmoid > 0.5
+def tune_thresholds(Y, logits, grid=np.round(np.arange(0.05, 0.951, 0.05), 2)):
+    """Per-class threshold that maximises F1 on the given (validation) proteins.
+    Classes without positives keep 0.5."""
+    p = sig(logits)
+    thr = np.full(Y.shape[1], 0.5)
+    for j in range(Y.shape[1]):
+        if Y[:, j].sum() == 0:
+            continue
+        f1s = [f1_score(Y[:, j], (p[:, j] > t).astype(int), zero_division=0) for t in grid]
+        thr[j] = grid[int(np.argmax(f1s))]
+    return thr
+
+
+def metrics(Y, logits, thr=None):
+    thr = np.full(Y.shape[1], 0.5) if thr is None else thr
+    P = (sig(logits) > thr).astype(int)
     return {
         "accuracy": float((P == Y).all(1).mean()),
         "macro_f1": float(f1_score(Y, P, average="macro", zero_division=0)),
@@ -119,6 +134,8 @@ def main():
     ap.add_argument("--seeds", type=int, default=3)
     ap.add_argument("--T", type=float, default=2.0)
     ap.add_argument("--alpha", type=float, default=0.5)
+    ap.add_argument("--thresholds", choices=["fixed", "tuned"], default="fixed",
+                    help="fixed: 0.5 for every class; tuned: per-class thresholds chosen on the validation split")
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -131,7 +148,10 @@ def main():
     assert len(Xs) == len(df) and all(len(x) == len(df) for x in Xt.values()), "embedding rows != CSV rows"
     print(f"{len(df)} proteins, device {device}, T={args.T}, alpha={args.alpha}, seeds={args.seeds}")
 
-    rows, correct, weight_log = [], {}, []
+    def thresholds(z, va):
+        return tune_thresholds(Y[va].astype(int), z[va]) if args.thresholds == "tuned" else None
+
+    rows, correct, weight_log, thr_log = [], {}, [], []
     for f in sorted(np.unique(fold)):
         te = np.where(fold == f)[0]
         rest = np.where(fold != f)[0]
@@ -153,8 +173,11 @@ def main():
                 zg = train(X, Y, None, itr, iva, seed=0, device=device, hidden=512)
                 z[fold == g] = zg[fold == g]
             tlog[name] = z
-            m, c = metrics(Y[te].astype(int), full[te])
+            thr = thresholds(full, va)
+            m, c = metrics(Y[te].astype(int), full[te], thr)
             rows.append({"fold": f, "seed": 0, "model": name, **m})
+            if thr is not None:
+                thr_log.append({"fold": f, "seed": 0, "model": name, **dict(zip(LABELS, thr))})
             correct.setdefault(name, {})[f] = c
             print(f"fold {f} {name:16s} macro-F1 {m['macro_f1']:.3f}")
 
@@ -171,8 +194,11 @@ def main():
             for name in STUDENTS:
                 a = 1.0 if name == "student_alone" else args.alpha
                 z = train(Xs, Y, soft[name], tr, va, seed=s, device=device, alpha=a, T=args.T)
-                m, c = metrics(Y[te].astype(int), z[te])
+                thr = thresholds(z, va)
+                m, c = metrics(Y[te].astype(int), z[te], thr)
                 rows.append({"fold": f, "seed": s, "model": name, **m})
+                if thr is not None:
+                    thr_log.append({"fold": f, "seed": s, "model": name, **dict(zip(LABELS, thr))})
                 if s == 0:
                     correct.setdefault(name, {})[f] = c
             print(f"fold {f} students seed {s}: " + ", ".join(
@@ -180,6 +206,8 @@ def main():
 
     runs = pd.DataFrame(rows)
     runs.to_csv(os.path.join(args.out, "distill_runs.csv"), index=False)
+    if thr_log:
+        pd.DataFrame(thr_log).to_csv(os.path.join(args.out, "distill_thresholds.csv"), index=False)
     order = STUDENTS + list(TEACHERS)
     summ = runs.groupby("model")[["accuracy", "macro_f1", "mcc"]].agg(["mean", "std"]).reindex(order)
     summ.to_csv(os.path.join(args.out, "distill_summary.csv"))
@@ -191,7 +219,8 @@ def main():
              ("RQ1", "kd_entropy", "kd_esm650"), ("RQ1", "kd_entropy", "kd_prott5"),
              ("RQ2", "kd_entropy", "kd_equal"),
              ("vs baseline", "kd_entropy", "student_alone"), ("vs baseline", "kd_equal", "student_alone")]
-    lines = [f"Distillation results ({len(df)} proteins, 5 folds x {args.seeds} seeds, T={args.T}, alpha={args.alpha})", ""]
+    thr_txt = "per-class thresholds tuned on validation" if args.thresholds == "tuned" else "threshold 0.5"
+    lines = [f"Distillation results ({len(df)} proteins, 5 folds x {args.seeds} seeds, T={args.T}, alpha={args.alpha}, {thr_txt})", ""]
     lines.append(f"{'model':16s} {'accuracy':>16s} {'macro-F1':>16s} {'MCC':>16s}")
     for mdl in order:
         r = summ.loc[mdl]
@@ -204,6 +233,10 @@ def main():
         n01, n10, pm = mcnemar(pooled[a], pooled[b])
         lines.append(f"[{rq}] {a} vs {b}: dF1 = {np.mean(x - y):+.4f}, t = {t:.2f}, p = {p:.4f} | "
                      f"McNemar only-{a} {n01}, only-{b} {n10}, p = {pm:.4g}")
+    pc = runs.groupby("model")[[f"f1_{l}" for l in LABELS]].mean().reindex(order)
+    lines += ["", "Mean F1 per compartment:", f"{'compartment':24s}" + "".join(f"{m_[:14]:>15s}" for m_ in order)]
+    for l in LABELS:
+        lines.append(f"{l:24s}" + "".join(f"{pc.loc[m_, 'f1_' + l]:15.3f}" for m_ in order))
     wm = np.mean(weight_log, 0)
     lines += ["", f"Entropy weights on test proteins: mean weight ESM-2-650M {wm[0]:.3f}, ProtT5 {1 - wm[0]:.3f}; "
                   f"{wm[1]:.1%} of proteins have one teacher weighted above 0.6"]
