@@ -1,0 +1,8 @@
+{
+  "model": "esm2_650m",
+  "device": "Tesla T4",
+  "proteins": 28303,
+  "seconds": 1593.8,
+  "proteins_per_s": 17.76,
+  "max_len": 1000
+}

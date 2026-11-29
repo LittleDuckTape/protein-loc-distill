@@ -1,0 +1,8 @@
+{
+  "model": "prott5",
+  "device": "Tesla T4",
+  "proteins": 28303,
+  "seconds": 2808.9,
+  "proteins_per_s": 10.08,
+  "max_len": 1000
+}
