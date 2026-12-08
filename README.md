@@ -17,7 +17,7 @@ web app.
 | Student-alone baseline (`src/baseline_student.py`) | Done (preliminary, 3,000 proteins) |
 | Embedding cache for student and teachers (`src/embed.py`) | Done: 28,303 proteins, 3 models |
 | Teacher heads, distillation and statistics, RQ1–RQ2 (`src/distill.py`) | Done: see `results/tuned` (main) and `results/fixed` (ablation) |
-| Distributed teacher serving, scaling and failure tests (RQ3–RQ4) | In progress: single-node speed measured (`results/timing`) |
+| Distributed teacher serving, scaling and failure tests (RQ3–RQ4) | Code ready (`src/distributed/`, see [DISTRIBUTED.md](DISTRIBUTED.md)); single-node speed measured (`results/timing`) |
 | Web app and chatbot | Not started |
 
 ## Results so far
@@ -88,12 +88,15 @@ src/prepare_data.py       data download, cleaning, statistics, charts
 src/baseline_student.py   ESM-2-8M embeddings + logistic regression baseline
 src/embed.py              cached mean-pooled embeddings (ESM-2-8M, ESM-2-650M, ProtT5)
 src/distill.py            teacher heads, distillation variants, statistics, figure
+src/distributed/          coordinator, teacher workers (Redis), sweep and analysis for RQ3-RQ4
 results/baseline/         milestone data statistics and preliminary baseline
 results/tuned/            distillation results, per-class thresholds (main)
 results/fixed/            distillation results, threshold 0.5 (ablation)
 results/timing/           single-GPU embedding speed per model
 data/, embeddings/        datasets and cached embeddings (not committed)
 Dockerfile                same environment on every node
+docker-compose.yml        local demo: Redis + 2 worker containers + coordinator
+DISTRIBUTED.md            how to run the distributed experiments on Colab and Kaggle
 ```
 
 ## Data and models

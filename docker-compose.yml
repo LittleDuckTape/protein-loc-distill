@@ -1,0 +1,27 @@
+# Local demo of the distributed teacher-serving system on one machine:
+# a Redis broker, two teacher workers in their own containers, and the coordinator.
+# Uses fake workers by default (no GPU needed); remove "--fake ..." to run real models.
+#   docker compose up --build
+services:
+  redis:
+    image: redis:7
+  worker1:
+    build: .
+    command: python src/distributed/worker.py --serve --name worker1 --fake 40
+    environment: [PLD_REDIS_URL=redis://redis:6379/0]
+    depends_on: [redis]
+  worker2:
+    build: .
+    command: python src/distributed/worker.py --serve --name worker2 --fake 20
+    environment: [PLD_REDIS_URL=redis://redis:6379/0]
+    depends_on: [redis]
+  coordinator:
+    build: .
+    command: >
+      sh -c "python src/prepare_data.py &&
+             python src/distributed/sweep.py --nodes worker1,worker2 --sizes 1,2 --fail-sizes 2
+             --reps 1 --n 400 --fake-dim 16 --out results/distributed_demo &&
+             python src/distributed/analyze.py --runs results/distributed_demo"
+    environment: [PLD_REDIS_URL=redis://redis:6379/0]
+    volumes: ["./results:/app/results"]
+    depends_on: [redis, worker1, worker2]
