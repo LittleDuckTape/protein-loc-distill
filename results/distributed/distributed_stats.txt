@@ -1,0 +1,18 @@
+Distributed teacher serving: 21 runs, model(s) ['esm2_650m'], 2000 proteins per run
+
+RQ3: scaling (failure-free runs; speedup relative to the mean 1-node time 376.0 s)
+mode      N runs       proteins/s        speedup  efficiency serial frac
+dynamic   1    3     5.32 +-  0.03   1.00 +- 0.00        1.00 
+dynamic   2    3     9.68 +-  0.17   1.82 +- 0.03        0.91       0.100
+dynamic   4    3    18.40 +-  2.32   3.46 +- 0.44        0.86       0.057
+static    2    3     8.81 +-  0.38   1.66 +- 0.07        0.83       0.209
+static    4    3    17.35 +-  0.61   3.26 +- 0.11        0.82       0.076
+
+One-way ANOVA of throughput across node counts (dynamic): F = 73.47, p = 6.037e-05
+N=2: dynamic 206.8 s vs static 227.3 s, Welch t = -3.34, p = 0.05712
+N=4: dynamic 110.0 s vs static 115.3 s, Welch t = -0.60, p = 0.6024
+
+RQ4: injected node failure
+dynamic N=2: 3 runs, detection latency 15.3 s, re-queued 1.0 batches, wall 283.6 s vs 206.8 s without failure (+76.8 s, +37%), Welch t = 30.08, p = 2.335e-05
+dynamic N=4: 3 runs, detection latency 15.1 s, re-queued 1.0 batches, wall 116.2 s vs 110.0 s without failure (+6.2 s, +6%), Welch t = 0.72, p = 0.5456
+Integrity after failure: all batches present in 6/6 runs; max abs difference vs single-GPU embeddings 0.04449 (float16 storage)

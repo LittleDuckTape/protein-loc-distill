@@ -1,0 +1,25 @@
+{
+  "run": "ds_n1_dynamic_r1",
+  "model": "esm2_650m",
+  "mode": "dynamic",
+  "workers": 1,
+  "devices": {
+    "colab-irene": "Tesla T4"
+  },
+  "proteins": 2000,
+  "batches": 125,
+  "batch_size": 16,
+  "seed": 0,
+  "wall_seconds": 373.96,
+  "proteins_per_s": 5.35,
+  "batches_per_worker": {
+    "colab-irene": 125
+  },
+  "failures": [],
+  "requeued_batches": 0,
+  "integrity": {
+    "all_batches_present": true,
+    "max_abs_diff_vs_single_gpu": 0.00387,
+    "relative_error_vs_single_gpu": 0.000191
+  }
+}

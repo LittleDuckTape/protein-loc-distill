@@ -1,0 +1,36 @@
+{
+  "run": "ds_fail_n2_dynamic_r1",
+  "model": "esm2_650m",
+  "mode": "dynamic",
+  "workers": 2,
+  "devices": {
+    "colab-irene": "Tesla T4",
+    "kaggle-gpu0": "Tesla T4"
+  },
+  "proteins": 2000,
+  "batches": 125,
+  "batch_size": 16,
+  "seed": 0,
+  "wall_seconds": 282.93,
+  "proteins_per_s": 7.07,
+  "batches_per_worker": {
+    "colab-irene": 94,
+    "kaggle-gpu0": 31
+  },
+  "failures": [
+    {
+      "worker": "kaggle-gpu0",
+      "detected_at": 133.57,
+      "crashed_at": 118.54,
+      "detection_latency": 15.03,
+      "requeued_batches": 1,
+      "done_when_detected": 75
+    }
+  ],
+  "requeued_batches": 1,
+  "integrity": {
+    "all_batches_present": true,
+    "max_abs_diff_vs_single_gpu": 0.00387,
+    "relative_error_vs_single_gpu": 0.000191
+  }
+}

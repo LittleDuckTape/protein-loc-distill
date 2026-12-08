@@ -1,0 +1,40 @@
+{
+  "run": "ds_fail_n4_dynamic_r2",
+  "model": "esm2_650m",
+  "mode": "dynamic",
+  "workers": 4,
+  "devices": {
+    "laptop-rtx3050": "NVIDIA GeForce RTX 3050 Ti Laptop GPU",
+    "kaggle-gpu1": "Tesla T4",
+    "colab-irene": "Tesla T4",
+    "kaggle-gpu0": "Tesla T4"
+  },
+  "proteins": 2000,
+  "batches": 125,
+  "batch_size": 16,
+  "seed": 0,
+  "wall_seconds": 115.64,
+  "proteins_per_s": 17.29,
+  "batches_per_worker": {
+    "colab-irene": 38,
+    "laptop-rtx3050": 40,
+    "kaggle-gpu0": 15,
+    "kaggle-gpu1": 32
+  },
+  "failures": [
+    {
+      "worker": "kaggle-gpu0",
+      "detected_at": 69.12,
+      "crashed_at": 53.89,
+      "detection_latency": 15.23,
+      "requeued_batches": 1,
+      "done_when_detected": 80
+    }
+  ],
+  "requeued_batches": 1,
+  "integrity": {
+    "all_batches_present": true,
+    "max_abs_diff_vs_single_gpu": 0.03919,
+    "relative_error_vs_single_gpu": 0.000956
+  }
+}
