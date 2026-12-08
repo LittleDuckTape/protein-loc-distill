@@ -26,7 +26,11 @@ def connect(url=None):
     url = url or os.environ.get("PLD_REDIS_URL")
     if not url:
         raise SystemExit("No Redis URL: pass --redis-url or set the PLD_REDIS_URL environment variable.")
-    r = redis.Redis.from_url(url, socket_timeout=30, socket_connect_timeout=15, health_check_interval=30)
+    from redis.backoff import ExponentialBackoff
+    from redis.retry import Retry
+    r = redis.Redis.from_url(url, socket_timeout=30, socket_connect_timeout=15, health_check_interval=30,
+                             socket_keepalive=True, retry=Retry(ExponentialBackoff(cap=10), 5),
+                             retry_on_error=[redis.exceptions.ConnectionError, redis.exceptions.TimeoutError])
     r.ping()
     return r
 

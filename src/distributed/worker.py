@@ -157,15 +157,23 @@ def main():
         return
 
     print(f"[{args.name}] serving; waiting for runs (stop with Ctrl+C or the stop button)")
+    import redis
     seen = set()
     while True:
-        cur = r.get("pld:current")
-        if cur:
-            cur = cur.decode()
-            if cur not in seen and r.exists(k(cur, "meta")):
-                seen.add(cur)
-                if not r.exists(k(cur, "go")):
-                    w.join(cur)
+        try:
+            cur = r.get("pld:current")
+            if cur:
+                cur = cur.decode()
+                if cur not in seen and r.exists(k(cur, "meta")):
+                    seen.add(cur)
+                    if not r.exists(k(cur, "go")):
+                        w.join(cur)
+        except (redis.exceptions.ConnectionError, redis.exceptions.TimeoutError) as e:
+            # network blip: drop out of any run (the coordinator re-queues our batches) and keep serving
+            w.run = None
+            print(f"[{args.name}] lost Redis connection ({type(e).__name__}); retrying in 5 s")
+            time.sleep(5)
+            continue
         time.sleep(1)
 
 
