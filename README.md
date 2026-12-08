@@ -17,10 +17,10 @@ web app.
 | Student-alone baseline (`src/baseline_student.py`) | Done (preliminary, 3,000 proteins) |
 | Embedding cache for student and teachers (`src/embed.py`) | Done: 28,303 proteins, 3 models |
 | Teacher heads, distillation and statistics, RQ1–RQ2 (`src/distill.py`) | Done: see `results/tuned` (main) and `results/fixed` (ablation) |
-| Distributed teacher serving, scaling and failure tests (RQ3–RQ4) | Code ready (`src/distributed/`, see [DISTRIBUTED.md](DISTRIBUTED.md)); single-node speed measured (`results/timing`) |
+| Distributed teacher serving, scaling and failure tests (RQ3–RQ4) | Done: 21 runs on 4 GPU workers, see `results/distributed` and [DISTRIBUTED.md](DISTRIBUTED.md) |
 | Web app and chatbot | Not started |
 
-## Results so far
+## Results
 
 DeepLoc 2.0 SwissProt set (28,303 proteins, 10 compartments), each of the 5 homology folds
 used once as the test fold, 3 seeds per student. The student is a classification head on
@@ -49,6 +49,34 @@ validation split (`results/tuned`).
   system targets.
 
 Full statistics, McNemar tests and per-compartment F1: `results/tuned/distill_stats.txt`.
+
+### Distributed teacher serving (RQ3–RQ4)
+
+ESM-2-650M teacher embeddings for a fixed set of 2,000 DeepLoc proteins (125 batches of 16),
+served by up to 4 GPU workers coordinated through Redis (Redis Cloud, Singapore): three Tesla T4s
+(1 Colab, 2 on one Kaggle host) and one RTX 3050 Ti laptop. 3 repetitions per setting, 21 runs.
+
+| Setting | Wall time (s) | Proteins/s | Speedup | Efficiency |
+|---|---|---|---|---|
+| 1 node | 376.0 | 5.32 ± 0.03 | 1.00 | 1.00 |
+| 2 nodes, dynamic | 206.8 | 9.68 ± 0.17 | 1.82 ± 0.03 | 0.91 |
+| 2 nodes, static | 227.3 | 8.81 ± 0.38 | 1.66 ± 0.07 | 0.83 |
+| 4 nodes, dynamic | 110.0 | 18.40 ± 2.32 | 3.46 ± 0.44 | 0.86 |
+| 4 nodes, static | 115.3 | 17.35 ± 0.61 | 3.26 ± 0.11 | 0.82 |
+
+- RQ3: throughput rises with the number of nodes (one-way ANOVA, F = 73.5, p = 6.0e-5).
+  Dynamic load balancing was faster than static at both sizes, but not significantly with 3 runs
+  (N = 2: p = 0.057; N = 4: p = 0.60). One 4-node dynamic run, the first run after two workers
+  had loaded the model, took 127 s against 100–102 s for the other two.
+- RQ4: a worker crash was detected after 15.1–15.3 s on average (heartbeat timeout 15 s) and only
+  the batch it held was redone. A crash cost +37% wall time with 2 nodes (p = 2.3e-5) but only
+  +6% with 4 nodes (not significant, p = 0.55).
+- Integrity: every batch arrived in all 21 runs; relative difference from single-GPU embeddings
+  0.02% (T4 workers only) to 0.1% (with the laptop), from float16 storage and different GPU and
+  library versions.
+
+Statistics: `results/distributed/distributed_stats.txt`; one row per run:
+`results/distributed/distributed_runs.csv`; figure: `results/distributed/fig_scaling.png`.
 
 ## Run
 
@@ -93,6 +121,7 @@ results/baseline/         milestone data statistics and preliminary baseline
 results/tuned/            distillation results, per-class thresholds (main)
 results/fixed/            distillation results, threshold 0.5 (ablation)
 results/timing/           single-GPU embedding speed per model
+results/distributed/      21 distributed runs (JSON per run), statistics and scaling figure
 data/, embeddings/        datasets and cached embeddings (not committed)
 Dockerfile                same environment on every node
 docker-compose.yml        local demo: Redis + 2 worker containers + coordinator

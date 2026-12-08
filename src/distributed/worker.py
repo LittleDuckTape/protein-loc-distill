@@ -164,6 +164,8 @@ def main():
             cur = r.get("pld:current")
             if cur:
                 cur = cur.decode()
+                if cur in seen and not r.exists(k(cur, "meta")):
+                    seen.discard(cur)         # finished and cleaned up: a re-run with this name may join
                 if cur not in seen and r.exists(k(cur, "meta")):
                     seen.add(cur)
                     if not r.exists(k(cur, "go")):
