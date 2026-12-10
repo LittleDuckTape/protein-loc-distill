@@ -47,8 +47,9 @@ def bce(pred_logits, target, T=1.0):
 
 
 def train(X, Y, soft, tr, va, seed, device, alpha=1.0, T=2.0, hidden=256,
-          epochs=60, lr=1e-3, bs=256, patience=8):
-    """Train one head. soft=None -> labels only. Early stopping on validation label loss."""
+          epochs=60, lr=1e-3, bs=256, patience=8, return_model=False):
+    """Train one head. soft=None -> labels only. Early stopping on validation label loss.
+    Returns logits for all proteins (and the trained head if return_model=True)."""
     torch.manual_seed(seed); np.random.seed(seed)
     Xt = torch.tensor(X, device=device); Yt = torch.tensor(Y, dtype=torch.float32, device=device)
     St = torch.tensor(soft, dtype=torch.float32, device=device) if soft is not None else None
@@ -79,7 +80,8 @@ def train(X, Y, soft, tr, va, seed, device, alpha=1.0, T=2.0, hidden=256,
     model.load_state_dict(best_state)
     model.eval()
     with torch.no_grad():
-        return model(Xt).cpu().numpy()            # logits for ALL proteins
+        z = model(Xt).cpu().numpy()               # logits for ALL proteins
+    return (z, model) if return_model else z
 
 
 def tune_thresholds(Y, logits, grid=np.round(np.arange(0.05, 0.951, 0.05), 2)):
