@@ -15,43 +15,36 @@ def _hydrophobic_window(seq, width, min_count, start=0, end=None):
     return None
 
 
-def sequence_checks(seq: str):
-    """Every check with its result: (what it looks for, hint text or None if not found)."""
-    hints = sequence_features(seq)
-    keys = [("ER-retention signal (KDEL/HDEL end)", "ER-retention"),
-            ("peroxisomal signal (SKL-like end)", "peroxisomal"),
-            ("signal peptide (hydrophobic N-terminal stretch)", "signal peptide"),
-            ("mitochondrial/plastid transit peptide (positive N-terminus)", "transit peptide"),
-            ("transmembrane helices (long hydrophobic segments)", "transmembrane"),
-            ("nuclear localization signal (basic cluster)", "nuclear localization")]
-    return [(name, next((h for h in hints if k in h), None)) for name, k in keys]
+def _join(nums):
+    nums = [str(n) for n in nums]
+    return nums[0] if len(nums) == 1 else ", ".join(nums[:-1]) + " and " + nums[-1]
 
 
 def sequence_features(seq: str):
+    """Short, hedged sentences, one per check that found something."""
     hints = []
-    n_term = seq[:30]
-    c_term = seq[-4:]
 
     if seq.endswith(("KDEL", "HDEL")):
-        hints.append(f"C-terminal {c_term} motif, a classic ER-retention signal.")
+        hints.append(f"The sequence ends in {seq[-4:]}, a classic ER-retention signal.")
 
     if re.search(r"[SAC][KRH][LM]$", seq):
-        hints.append(f"C-terminus ends in {seq[-3:]}, which resembles a peroxisomal "
-                     "targeting signal (PTS1, 'SKL-like').")
+        hints.append(f"The sequence ends in {seq[-3:]}, which resembles a peroxisomal "
+                     "targeting signal.")
 
-    # skip the starting Met; ask for a longer, denser stretch than before
+    # skip the starting Met; a dense hydrophobic stretch near the start
     sp = _hydrophobic_window(seq, 10, 8, start=1, end=32)
     if sp is not None:
-        hints.append(f"Hydrophobic stretch near the N-terminus (around residues "
-                     f"{sp + 1}-{sp + 10}), which can indicate a signal peptide "
-                     "for the secretory pathway.")
+        hints.append(f"A hydrophobic stretch near the start (residues {sp + 1}-{sp + 10}) "
+                     "can indicate a signal peptide for the secretory pathway.")
 
-    pos = sum(c in "RKH" for c in n_term)
-    acid = sum(c in "DE" for c in n_term)
-    if pos >= 4 and acid <= 1:
-        hints.append(f"The first 30 residues are rich in positive charges ({pos} R/K/H) "
-                     f"and poor in acidic ones ({acid} D/E), typical of a "
-                     "mitochondrial (or plastid) transit peptide.")
+    # presequence: residues 2-26 basic (R/K), nearly free of acidic residues, and not a
+    # signal peptide (those have a continuous hydrophobic core instead)
+    pre = seq[1:26]
+    pos, acid = sum(c in "RK" for c in pre), sum(c in "DE" for c in pre)
+    if pos >= 3 and acid <= 1 and sp is None:
+        hints.append(f"Residues 2-26 carry {pos} positive charges and {acid} acidic "
+                     f"residue{'s' if acid != 1 else ''}, which is typical of a "
+                     "mitochondrial or plastid transit peptide.")
 
     tm = []
     i = 30
@@ -62,14 +55,16 @@ def sequence_features(seq: str):
         else:
             i += 1
     if tm:
-        hints.append(f"{len(tm)} long hydrophobic segment(s) that could be "
-                     "transmembrane helices (starting near residue "
-                     + ", ".join(map(str, tm[:5])) + ").")
+        if len(tm) == 1:
+            hints.append(f"A long hydrophobic segment (starting near residue {tm[0]}) could be "
+                         "a transmembrane helix.")
+        else:
+            hints.append(f"{len(tm)} long hydrophobic segments (starting near residues "
+                         f"{_join(tm[:5])}) could be transmembrane helices.")
 
     nls = re.search(r"K[KR].[KR]|[KR]{4,}", seq)
     if nls:
-        hints.append(f"Basic cluster '{nls.group(0)}' at residue {nls.start() + 1}, "
-                     "which resembles a nuclear localization signal (common motif, "
-                     "weak evidence alone).")
+        hints.append(f"A basic cluster ({nls.group(0)} at residue {nls.start() + 1}) "
+                     "resembles a nuclear localization signal.")
 
     return hints

@@ -99,9 +99,12 @@ class RealModel:
         self.head.eval()
 
     def probs(self, seq):
+        return self.probs_from_embedding(self.backbone.embed(seq))
+
+    def probs_from_embedding(self, emb):
         torch = self.torch
         with torch.no_grad():
-            logits = self.head(self.backbone.embed(seq)[None])
+            logits = self.head(emb[None])
         return torch.sigmoid(logits)[0].tolist()
 
 
@@ -123,6 +126,23 @@ class Predictor:
     def list_models(self):
         return [{"key": k, "name": n, "demo": self.models[k].demo}
                 for k, n in MODEL_VARIANTS.items()]
+
+    def variants_predicted(self, seq: str):
+        """Predicted compartments from every variant. The variants share one frozen
+        backbone, so the sequence is embedded once and only the small heads are re-run."""
+        out, embeddings = {}, {}
+        for key, m in self.models.items():
+            used, _ = truncate(seq, m.max_len)
+            if isinstance(m, RealModel):
+                k = (id(m.backbone), used)
+                if k not in embeddings:
+                    embeddings[k] = m.backbone.embed(used)
+                probs = m.probs_from_embedding(embeddings[k])
+            else:
+                probs = m.probs(used)
+            out[MODEL_VARIANTS[key]] = [lab for lab, p, t in zip(m.labels, probs, m.thresholds)
+                                        if p >= t]
+        return out
 
     def predict(self, raw_sequence: str, model_key: str):
         if model_key not in self.models:

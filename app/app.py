@@ -12,11 +12,20 @@ from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from explainer import stream_explanation
+import asyncio
+from contextlib import asynccontextmanager
+
+from explainer import stream_explanation, warm_up
 from predictor import DEFAULT_VARIANT, Predictor
 
 ROOT = Path(__file__).parent
-app = FastAPI(title="Protein Chatbot")
+@asynccontextmanager
+async def lifespan(_app):
+    asyncio.create_task(warm_up())     # load the LLM in the background; the app starts at once
+    yield
+
+
+app = FastAPI(title="Protein Chatbot", lifespan=lifespan)
 predictor = Predictor(ROOT / "models")
 
 
@@ -66,6 +75,7 @@ def predict(q: Query):
 @app.post("/api/explain")
 async def explain(q: Query):
     result = _run(q)
+    result["_variants"] = predictor.variants_predicted(result["_sequence"])
     return StreamingResponse(stream_explanation(result),
                              media_type="text/plain; charset=utf-8")
 
