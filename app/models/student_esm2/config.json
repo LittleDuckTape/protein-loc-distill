@@ -1,0 +1,44 @@
+{
+  "variant": "student_esm2",
+  "training_name": "kd_esm650",
+  "labels": [
+    "Cytoplasm",
+    "Nucleus",
+    "Extracellular",
+    "Cell membrane",
+    "Mitochondrion",
+    "Plastid",
+    "Endoplasmic reticulum",
+    "Lysosome/Vacuole",
+    "Golgi apparatus",
+    "Peroxisome"
+  ],
+  "thresholds": [
+    0.4,
+    0.4,
+    0.35,
+    0.3,
+    0.3,
+    0.35,
+    0.2,
+    0.15,
+    0.15,
+    0.1
+  ],
+  "backbone": "facebook/esm2_t6_8M_UR50D",
+  "max_len": 1000,
+  "truncation": "first max_len residues",
+  "pooling": "mean over residues, excluding CLS and EOS tokens",
+  "backbone_frozen": true,
+  "head": {
+    "d_in": 320,
+    "hidden": 256,
+    "d_out": 10,
+    "layers": "LayerNorm -> Linear -> ReLU -> Dropout(0.2) -> Linear"
+  },
+  "output": "sigmoid per label (independent probabilities, multi-label)",
+  "distillation": {
+    "T": 2.0,
+    "alpha": 0.5
+  }
+}

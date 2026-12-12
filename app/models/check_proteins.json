@@ -1,0 +1,364 @@
+{
+  "note": "Expected probabilities were computed from the cached GPU embeddings (float16). Values from the app on a CPU should agree to about 0.01.",
+  "labels": [
+    "Cytoplasm",
+    "Nucleus",
+    "Extracellular",
+    "Cell membrane",
+    "Mitochondrion",
+    "Plastid",
+    "Endoplasmic reticulum",
+    "Lysosome/Vacuole",
+    "Golgi apparatus",
+    "Peroxisome"
+  ],
+  "proteins": [
+    {
+      "row": 6,
+      "sequence": "MAAAAAAAGGAALAVSTGLETATLQKLALRRKKVLGAEEMELYELAQAAGAAIDPDVFKILVDLLNLNVAPLAVFQMLKSMCAGQRLASDPQDSVPISLSTSTSETRGRNRGGPILGNVTISAERGSRERPIQRMPRQPSATRLPKVGGSGKSNSRSSP",
+      "true_labels": [
+        "Cytoplasm"
+      ],
+      "expected": {
+        "student_only": [
+          0.5139,
+          0.4489,
+          0.0133,
+          0.1262,
+          0.0409,
+          0.1752,
+          0.0102,
+          0.0023,
+          0.0072,
+          0.0062
+        ],
+        "student_esm2": [
+          0.3243,
+          0.5251,
+          0.0042,
+          0.0325,
+          0.0442,
+          0.0326,
+          0.007,
+          0.0037,
+          0.0041,
+          0.0023
+        ],
+        "student_prott5": [
+          0.481,
+          0.371,
+          0.0032,
+          0.0612,
+          0.0319,
+          0.0188,
+          0.0019,
+          0.0023,
+          0.0027,
+          0.0015
+        ],
+        "student_both_equal": [
+          0.3539,
+          0.4465,
+          0.003,
+          0.0294,
+          0.0249,
+          0.0686,
+          0.0034,
+          0.003,
+          0.0027,
+          0.0015
+        ],
+        "student_both_adaptive": [
+          0.2751,
+          0.436,
+          0.003,
+          0.0309,
+          0.0377,
+          0.0247,
+          0.0039,
+          0.0025,
+          0.0027,
+          0.0013
+        ]
+      }
+    },
+    {
+      "row": 16,
+      "sequence": "MAAAAAETPEVLRECGCKGIRTCLICERQRGSDPPWELPPAKTYRFIYCSDTGWAVGTEESDFEGWAFPFPGVMLIEDFVTREEEAELVRLMDRDPWKLSQSGRRKQDYGPKVNFRKQKLKTEGFCGLPSFSREVVRRMGLYPGLEGFRPVEQCNLDYCPERGSAIDPHLDDAWLWGERLVSLNLLSPTVLSMCREAPGSLLLCSAPSAAPEALVDSVIAPSRSVLCQEVEVAIPLPARSLLVLTGAARHQWKHAIHRRHIEARRVCVTFRELSAEFGPGGRQQELGQELLRIALSFQGRPV",
+      "true_labels": [
+        "Cytoplasm",
+        "Nucleus"
+      ],
+      "expected": {
+        "student_only": [
+          0.4891,
+          0.9529,
+          0.0079,
+          0.0021,
+          0.0105,
+          0.0,
+          0.0013,
+          0.0,
+          0.0,
+          0.0058
+        ],
+        "student_esm2": [
+          0.6819,
+          0.5242,
+          0.0035,
+          0.0023,
+          0.034,
+          0.0002,
+          0.0051,
+          0.0002,
+          0.001,
+          0.0154
+        ],
+        "student_prott5": [
+          0.3851,
+          0.8032,
+          0.0034,
+          0.0051,
+          0.0595,
+          0.0,
+          0.0091,
+          0.0004,
+          0.0022,
+          0.0105
+        ],
+        "student_both_equal": [
+          0.5944,
+          0.6975,
+          0.0047,
+          0.0038,
+          0.0404,
+          0.0001,
+          0.0063,
+          0.0004,
+          0.0013,
+          0.0155
+        ],
+        "student_both_adaptive": [
+          0.6349,
+          0.7129,
+          0.0024,
+          0.0023,
+          0.0644,
+          0.0001,
+          0.0064,
+          0.0002,
+          0.0008,
+          0.0107
+        ]
+      }
+    },
+    {
+      "row": 185,
+      "sequence": "MAAASAGATRLLLLLLMAVAAPSRARGSGCRAGTGARGAGAEGREGEACGTVGLLLEHSFEIDDSANFRKRGSLLWNQQDGTLSLSQRQLSEEERGRLRDVAALNGLYRVRIPRRPGALDGLEAGGYVSSFVPACSLVESHLSDQLTLHVDVAGNVVGVSVVTHPGGCRGHEVEDVDLELFNTSVQLQPPTTAPGPETAAFIERLEMEQAQKAKNPQEQKSFFAKYWHIILGGAVLLTALRPAAPGPAPPPQEA",
+      "true_labels": [
+        "Extracellular"
+      ],
+      "expected": {
+        "student_only": [
+          0.0605,
+          0.0106,
+          0.3262,
+          0.107,
+          0.0576,
+          0.0002,
+          0.1193,
+          0.0371,
+          0.1555,
+          0.0022
+        ],
+        "student_esm2": [
+          0.0348,
+          0.0058,
+          0.2867,
+          0.1662,
+          0.0393,
+          0.0005,
+          0.2643,
+          0.0655,
+          0.1835,
+          0.0009
+        ],
+        "student_prott5": [
+          0.0566,
+          0.0083,
+          0.2899,
+          0.2829,
+          0.0411,
+          0.0004,
+          0.1963,
+          0.0535,
+          0.1311,
+          0.0012
+        ],
+        "student_both_equal": [
+          0.0344,
+          0.0063,
+          0.3043,
+          0.2339,
+          0.0331,
+          0.0006,
+          0.2393,
+          0.0592,
+          0.1456,
+          0.001
+        ],
+        "student_both_adaptive": [
+          0.0472,
+          0.01,
+          0.2376,
+          0.1935,
+          0.0534,
+          0.0004,
+          0.2604,
+          0.0627,
+          0.1729,
+          0.0014
+        ]
+      }
+    },
+    {
+      "row": 76,
+      "sequence": "MAAAASPAFLLRLPLLLLLSSWCRTGLADPHSLCYDITVIPKFRPGPRWCAVQGQVDEKTFLHYDCGSKTVTPVSPLGKKLNVTTAWKAQNPVLREVVDILTEQLLDIQLENYIPKEPLTLQARMSCEQKAEGHGSGSWQLSFDGQIFLLFDSENRMWTTVHPGARKMKEKWENDKDMTMSFHYISMGDCTGWLEDFLMGMDSTLEPSAGAPPTMSSGTAQPRATATTLILCCLLIMCLLICSRHSLTQSHGHHPQSLQPPPHPPLLHPTWLLRRVLWSDSYQIAKRPLSGGHVTRVTLPIIGDDSHSLPCPLALYTINNGAARYSEPLQVSIS",
+      "true_labels": [
+        "Cell membrane",
+        "Endoplasmic reticulum"
+      ],
+      "expected": {
+        "student_only": [
+          0.1248,
+          0.0433,
+          0.2917,
+          0.261,
+          0.0206,
+          0.0002,
+          0.3102,
+          0.018,
+          0.0707,
+          0.0027
+        ],
+        "student_esm2": [
+          0.0801,
+          0.0279,
+          0.1721,
+          0.4208,
+          0.0122,
+          0.0015,
+          0.2317,
+          0.1029,
+          0.0789,
+          0.0011
+        ],
+        "student_prott5": [
+          0.1627,
+          0.0413,
+          0.1012,
+          0.4656,
+          0.0256,
+          0.0004,
+          0.2995,
+          0.1239,
+          0.1187,
+          0.0015
+        ],
+        "student_both_equal": [
+          0.0919,
+          0.0269,
+          0.121,
+          0.4617,
+          0.0143,
+          0.0009,
+          0.1843,
+          0.0907,
+          0.0954,
+          0.0012
+        ],
+        "student_both_adaptive": [
+          0.139,
+          0.0289,
+          0.1627,
+          0.405,
+          0.0204,
+          0.0003,
+          0.2354,
+          0.1033,
+          0.1241,
+          0.0013
+        ]
+      }
+    },
+    {
+      "row": 43,
+      "sequence": "MAAAAFAVPRGVQLRVLTERLLRGGVRELLRPRLSGSTPGSERDFSLSHSRGTVIVERWWKVPLAGEGRKPRLHRRHRVYKLVEDTKHRPKENLELILTQSVDELGVRGDLVSVKKSVGRNRLLPEGLAVYASPENKKLFEEEKLLRQEGKLDKIQTKAGEATVKFLRSCHLEVGMKNNVKWELNPEIVARHFLRNLGVVVAPHALKLPEEPITQRGEYWCEVTVNGLDTVRVPMSVVNFERPKTKRYKYWLAQQAAKGMASTSFQKI",
+      "true_labels": [
+        "Mitochondrion"
+      ],
+      "expected": {
+        "student_only": [
+          0.0093,
+          0.0058,
+          0.0002,
+          0.0005,
+          0.9711,
+          0.0156,
+          0.0001,
+          0.0,
+          0.0001,
+          0.0059
+        ],
+        "student_esm2": [
+          0.0101,
+          0.0181,
+          0.0,
+          0.0002,
+          0.9899,
+          0.0053,
+          0.0002,
+          0.0,
+          0.0,
+          0.0004
+        ],
+        "student_prott5": [
+          0.0095,
+          0.0072,
+          0.0002,
+          0.0004,
+          0.9943,
+          0.004,
+          0.0001,
+          0.0,
+          0.0002,
+          0.0006
+        ],
+        "student_both_equal": [
+          0.0069,
+          0.012,
+          0.0001,
+          0.0003,
+          0.9949,
+          0.0049,
+          0.0002,
+          0.0,
+          0.0001,
+          0.0009
+        ],
+        "student_both_adaptive": [
+          0.0057,
+          0.0097,
+          0.0001,
+          0.0002,
+          0.9936,
+          0.0043,
+          0.0001,
+          0.0,
+          0.0001,
+          0.0008
+        ]
+      }
+    }
+  ]
+}
