@@ -15,6 +15,18 @@ def _hydrophobic_window(seq, width, min_count, start=0, end=None):
     return None
 
 
+def sequence_checks(seq: str):
+    """Every check with its result: (what it looks for, hint text or None if not found)."""
+    hints = sequence_features(seq)
+    keys = [("ER-retention signal (KDEL/HDEL end)", "ER-retention"),
+            ("peroxisomal signal (SKL-like end)", "peroxisomal"),
+            ("signal peptide (hydrophobic N-terminal stretch)", "signal peptide"),
+            ("mitochondrial/plastid transit peptide (positive N-terminus)", "transit peptide"),
+            ("transmembrane helices (long hydrophobic segments)", "transmembrane"),
+            ("nuclear localization signal (basic cluster)", "nuclear localization")]
+    return [(name, next((h for h in hints if k in h), None)) for name, k in keys]
+
+
 def sequence_features(seq: str):
     hints = []
     n_term = seq[:30]
@@ -27,10 +39,11 @@ def sequence_features(seq: str):
         hints.append(f"C-terminus ends in {seq[-3:]}, which resembles a peroxisomal "
                      "targeting signal (PTS1, 'SKL-like').")
 
-    sp = _hydrophobic_window(seq, 8, 6, start=0, end=35)
+    # skip the starting Met; ask for a longer, denser stretch than before
+    sp = _hydrophobic_window(seq, 10, 8, start=1, end=32)
     if sp is not None:
         hints.append(f"Hydrophobic stretch near the N-terminus (around residues "
-                     f"{sp + 1}-{sp + 8}), which can indicate a signal peptide "
+                     f"{sp + 1}-{sp + 10}), which can indicate a signal peptide "
                      "for the secretory pathway.")
 
     pos = sum(c in "RKH" for c in n_term)
