@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protein Chatbot</title>
+<style>
+  :root {
+    --ink: #1f2933; --muted: #6b7785; --line: #d9dee5; --bg: #eef1f5;
+    --card: #ffffff; --blue: #2f6fb3; --blue-soft: #e8f0fa;
+    --yellow: #f5c518; --yellow-dark: #d9ab00; --green: #2e8b57; --red: #b3261e;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .card { max-width: 860px; margin: 32px auto; background: var(--card);
+          border-radius: 12px; box-shadow: 0 2px 14px rgba(0,0,0,.08); padding: 28px 32px 22px; }
+
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  h1 { margin: 0; font-size: 28px; }
+  .models { display: flex; align-items: center; gap: 8px; }
+  .models label { font-size: 13px; color: var(--muted); }
+  select { font: inherit; font-size: 14px; padding: 7px 10px; border: 1px solid var(--line);
+           border-radius: 8px; background: #fff; cursor: pointer; }
+
+  .prompt { margin: 22px 0 8px; font-weight: 600; }
+  .input-row { display: flex; gap: 12px; align-items: stretch; }
+  textarea { flex: 1; font: 15px/1.45 ui-monospace, "Cascadia Mono", Consolas, monospace;
+             padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px;
+             resize: vertical; min-height: 64px; letter-spacing: .5px; }
+  textarea:focus, select:focus { outline: 2px solid var(--blue); outline-offset: 1px; }
+  .run { background: var(--yellow); border: 0; border-radius: 8px; padding: 0 26px;
+         font-weight: 700; font-size: 14px; letter-spacing: .5px; cursor: pointer; white-space: nowrap; }
+  .run:hover { background: var(--yellow-dark); }
+  .run:disabled { opacity: .6; cursor: wait; }
+  .helper { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .link { background: none; border: 0; color: var(--blue); cursor: pointer; font: inherit; padding: 0; }
+
+  .error { color: var(--red); margin-top: 14px; }
+  .banner { background: #fff6d6; border: 1px solid #f0dc8c; border-radius: 8px;
+            padding: 8px 12px; font-size: 14px; margin: 0 0 14px; }
+
+  #result { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 18px; }
+  .answer-label { color: var(--blue); text-decoration: underline; font-size: 15px; }
+  .answer { font-size: 24px; margin: 6px 0 4px; }
+  .chip { display: inline-block; background: var(--blue-soft); color: var(--blue);
+          border-radius: 999px; padding: 3px 12px; margin: 0 6px 6px 0; font-size: 18px; font-weight: 600; }
+  .meta { font-size: 13px; color: var(--muted); }
+
+  .bars { margin-top: 14px; display: grid; grid-template-columns: 170px 1fr 48px; gap: 6px 12px; align-items: center; font-size: 14px; }
+  .track { position: relative; height: 12px; background: #edf0f4; border-radius: 6px; }
+  .fill { height: 100%; border-radius: 6px; background: #b8c4d2; transition: width .4s; }
+  .fill.on { background: var(--green); }
+  .thr { position: absolute; top: -3px; width: 2px; height: 18px; background: var(--ink); opacity: .45; }
+  .val { text-align: right; font-variant-numeric: tabular-nums; }
+  .lab.on { font-weight: 700; }
+
+  .explain-btn { margin-top: 20px; border: 1px solid var(--blue); color: var(--blue); background: #fff;
+                 border-radius: 6px; padding: 6px 14px; font-size: 14px; cursor: pointer; }
+  .explain-btn:hover { background: var(--blue-soft); }
+  #explanation { display: none; margin-top: 12px; background: #f7f9fc; border: 1px solid var(--line);
+                 border-radius: 8px; padding: 14px 16px; white-space: pre-wrap; }
+  #explanation.open { display: block; }
+  .cursor::after { content: "▍"; animation: blink 1s steps(1) infinite; color: var(--muted); }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  footer { margin-top: 26px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 10px; }
+  .hidden { display: none; }
+  @media (max-width: 640px) {
+    .card { margin: 0; border-radius: 0; padding: 20px; }
+    .input-row { flex-direction: column; } .run { padding: 12px; }
+    .bars { grid-template-columns: 120px 1fr 44px; }
+  }
+</style>
+</head>
+<body>
+<main class="card">
+  <header>
+    <h1>Protein Chatbot</h1>
+    <div class="models">
+      <label for="model">Model</label>
+      <select id="model"></select>
+    </div>
+  </header>
+
+  <div class="prompt">Where is this protein located in the cell?</div>
+  <div class="input-row">
+    <textarea id="seq" rows="3" spellcheck="false"
+      placeholder="Enter a protein sequence (plain or FASTA)"></textarea>
+    <button class="run" id="run">PREDICT</button>
+  </div>
+  <div class="helper">
+    <span id="count">0 residues</span>
+    <button class="link" id="example">Try an example</button>
+  </div>
+
+  <div class="error hidden" id="error"></div>
+
+  <section id="result" class="hidden">
+    <div class="banner hidden" id="demo">Demo mode: this model's checkpoint isn't loaded yet, so these scores are placeholders, not real predictions.</div>
+    <div class="answer-label">Answer:</div>
+    <div class="answer" id="answer"></div>
+    <div class="meta" id="meta"></div>
+    <div class="bars" id="bars"></div>
+    <div class="meta" style="margin-top:8px">Each bar is a separate yes/no score, so they don't add up to 100%. Green bars passed their threshold (the dark tick).</div>
+
+    <button class="explain-btn" id="explainBtn">Need an explanation?</button>
+    <div id="explanation"></div>
+  </section>
+
+  <footer>
+    Runs locally on this computer. Sequences are not stored. Research and education aid, not for diagnosis.
+    A protein can be in more than one compartment, so several can be predicted at once.
+  </footer>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const EXAMPLE = ">example_ER_protein\nMKLLVLGLLLAALAQAEEKTDNSGFRWDLTKPEVQAIVEKYLGSNPEDFRQVIGNLTAEQKAALDALIQKHPELMNKVEYDFEKDKDEL";
+let lastResult = null, explainCtl = null;
+
+function countResidues() {
+  const s = $("seq").value.split("\n").filter(l => !l.startsWith(">")).join("").replace(/\s/g, "");
+  $("count").textContent = s.length + " residues";
+}
+
+async function loadModels() {
+  const r = await fetch("/api/models"); const data = await r.json();
+  for (const m of data.models) {
+    const o = document.createElement("option");
+    o.value = m.key; o.textContent = m.name + (m.demo ? " (demo)" : "");
+    $("model").appendChild(o);
+  }
+  $("model").value = data.default;
+}
+
+function showError(msg) { $("error").textContent = msg; $("error").classList.toggle("hidden", !msg); }
+
+function closeExplanation() {
+  if (explainCtl) explainCtl.abort();
+  $("explanation").classList.remove("open"); $("explanation").textContent = "";
+  $("explainBtn").textContent = "Need an explanation?";
+}
+
+async function predict() {
+  showError(""); closeExplanation();
+  const sequence = $("seq").value;
+  if (!sequence.trim()) { showError("Please enter a protein sequence."); return; }
+  $("run").disabled = true; $("run").textContent = "RUNNING…";
+  try {
+    const r = await fetch("/api/predict", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sequence, model: $("model").value }) });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail || "Prediction failed.");
+    lastResult = data; render(data);
+  } catch (e) { showError(e.message); $("result").classList.add("hidden"); }
+  finally { $("run").disabled = false; $("run").textContent = "PREDICT"; }
+}
+
+function render(d) {
+  $("result").classList.remove("hidden");
+  $("demo").classList.toggle("hidden", !d.demo);
+  const top = [...d.scores].sort((a, b) => b.prob - a.prob)[0];
+  $("answer").innerHTML = d.predicted.length
+    ? d.predicted.map(l => `<span class="chip">${l}</span>`).join("")
+    : `<span class="chip" style="background:#f1f1f1;color:#555">Uncertain (closest: ${top.label})</span>`;
+  $("meta").textContent = `${d.model_name} · ${d.length} residues` +
+    (d.truncated ? ` · first ${d.max_len} residues used` : "") +
+    (d.predicted.length > 1 ? " · multiple compartments predicted" : "");
+  $("bars").innerHTML = [...d.scores].sort((a, b) => b.prob - a.prob).map(s => `
+    <div class="lab ${s.predicted ? "on" : ""}">${s.label}</div>
+    <div class="track"><div class="fill ${s.predicted ? "on" : ""}" style="width:${(s.prob*100).toFixed(1)}%"></div>
+      <div class="thr" style="left:calc(${(s.threshold*100).toFixed(1)}% - 1px)"></div></div>
+    <div class="val">${s.prob.toFixed(2)}</div>`).join("");
+}
+
+function renderText(t) {   // escape, then allow **bold**
+  const esc = t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return esc.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+}
+
+async function explain() {
+  const box = $("explanation");
+  if (box.classList.contains("open")) { closeExplanation(); return; }
+  box.classList.add("open", "cursor"); box.textContent = "";
+  $("explainBtn").textContent = "Hide explanation";
+  explainCtl = new AbortController();
+  let text = "";
+  try {
+    const r = await fetch("/api/explain", { method: "POST", signal: explainCtl.signal,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sequence: $("seq").value, model: lastResult.model }) });
+    if (!r.ok) throw new Error((await r.json()).detail || "Explanation failed.");
+    const reader = r.body.getReader(), dec = new TextDecoder();
+    while (true) {
+      const { value, done } = await reader.read(); if (done) break;
+      text += dec.decode(value, { stream: true }); box.innerHTML = renderText(text);
+    }
+  } catch (e) { if (e.name !== "AbortError") box.textContent = "Couldn't generate an explanation: " + e.message; }
+  finally { box.classList.remove("cursor"); }
+}
+
+$("run").onclick = predict;
+$("explainBtn").onclick = explain;
+$("seq").addEventListener("input", countResidues);
+$("seq").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) predict(); });
+$("example").onclick = () => { $("seq").value = EXAMPLE; countResidues(); predict(); };
+$("model").onchange = () => { if (lastResult) predict(); };   // switching models re-runs the same sequence
+loadModels();
+</script>
+</body>
+</html>

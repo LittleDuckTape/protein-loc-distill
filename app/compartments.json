@@ -1,0 +1,12 @@
+{
+  "Cytoplasm": "The fluid interior of the cell outside the organelles. Proteins here usually lack targeting signals, so a cytoplasmic prediction often reflects the absence of signals for other compartments.",
+  "Nucleus": "Holds the genome. Proteins above about 40 kDa need a nuclear localization signal (NLS), usually short clusters of lysine and arginine, to be imported through nuclear pores.",
+  "Extracellular": "Secreted proteins leave the cell through the secretory pathway. They typically start with an N-terminal signal peptide (a short hydrophobic stretch) that is cleaved off in the ER.",
+  "Cell membrane": "The plasma membrane surrounding the cell. Membrane proteins usually contain one or more hydrophobic transmembrane helices of roughly 18-22 residues, or lipid anchors.",
+  "Mitochondrion": "The cell's energy organelle. Most mitochondrial proteins are encoded in the nucleus and imported using an N-terminal presequence that is rich in positive and hydrophobic residues and poor in acidic ones.",
+  "Plastid": "Chloroplasts and related organelles in plants and algae. Proteins are imported using an N-terminal transit peptide, often rich in serine and threonine.",
+  "Endoplasmic reticulum": "Entry point of the secretory pathway, where proteins fold and are modified. ER-resident soluble proteins often carry a C-terminal KDEL or HDEL retention signal after a signal peptide.",
+  "Lysosome/Vacuole": "Degradative compartments. Proteins reach them through the secretory pathway (signal peptide first) and are then sorted, for example by mannose-6-phosphate tags or tyrosine/dileucine motifs.",
+  "Golgi apparatus": "Modifies and sorts proteins coming from the ER. Golgi residents are often membrane proteins whose retention depends on transmembrane domain length and cytoplasmic tail signals.",
+  "Peroxisome": "Small organelles for fatty-acid oxidation and peroxide breakdown. Most matrix proteins carry a C-terminal PTS1 tripeptide such as SKL; a few use an N-terminal PTS2."
+}
