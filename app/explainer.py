@@ -271,10 +271,10 @@ def written_by_code(result, facts):
 LABELS = list(NOTES)
 # words for each kind of signal; the LLM may only use them if a check reported it
 CONCEPTS = [
-    (r"signal peptide|secretory|secreted", "signal peptide"),
+    (r"signal peptide|secretory|secreted|hydrophobic stretch", "signal peptide"),
     (r"transit peptide|presequence", "transit peptide"),
-    (r"nuclear localization|\bNLS\b", "nuclear localization"),
-    (r"transmembrane", "transmembrane"),
+    (r"nuclear localization|\bNLS\b|basic cluster", "nuclear localization"),
+    (r"transmembrane|hydrophobic segment", "transmembrane"),
     (r"KDEL|HDEL|ER[- ]retention|retention signal", "er-retention"),
     (r"peroxisomal (targeting )?signal|PTS1", "peroxisomal"),
 ]
@@ -286,10 +286,13 @@ BANNED = [
     r"\bthe presence of an? (signal|transit|nuclear|ER|peroxisomal|mitochondrial)",
     r"\b(the protein|it) (is|was) not (localized|localised|located|found|present)\b",
     r"\bsupported by the fact\b", r"\bthe fact that\b",
-    r"\b(high|low|strong|weak|good) (probability|likelihood|chance)\b",
+    r"\b(high|low|strong|weak|good|significant|reasonable) (probability|likelihood|chance)\b",
     r"\bconfiden(t|tly|ce)\b", r"\b(un)?certain(ty|ly)?\b", r"\bsure\b",
     r"\bthe model is (fairly|quite|very|highly|not|somewhat|reasonably|moderately|rather)\b",
-    r"\b(strong|reliable|robust|convincing) (prediction|evidence|result)\b", r"\bcompartment notes?\b", r"\bthe notes\b", r"\bthe context\b",
+    r"\b(strong|reliable|robust|convincing) (prediction|evidence|result)\b",
+    # scores are separate yes/no scores, not shares of where the protein is
+    r"\b(predominantly|exclusively|primarily|mostly|mainly)\b",
+    r"\bsecreted (through|via|across|into) the (cell|plasma) membrane\b", r"\bcompartment notes?\b", r"\bthe notes\b", r"\bthe context\b",
 ]
 
 
@@ -325,6 +328,38 @@ def sentence_problems(text, facts):
             word.lower().startswith("exceed")
         if (up and float(a) < float(b)) or (not up and float(a) >= float(b)):
             problems.append(f"it says {a} is {word} {b}, which is false")
+    # "scored above the threshold for the extracellular compartment" must be true too,
+    # even when no number is given: check each clause's direction word against the scores
+    side_of = {s["label"]: s["prob"] >= s["threshold"]
+               for s in facts["shown"] + facts["rest"] if "threshold" in s}
+    last = frozenset()
+    for clause in re.split(r",|;|\bbut\b|\bwhile\b|\bwhereas\b|\bunlike\b", text, flags=re.I):
+        labs = _labels_in(clause) & set(side_of)
+        if labs:
+            last = labs
+        d = re.search(r"\b(above|exceed\w*|passe[sd]|below|short of|fail\w*)\b",
+                      clause, re.I)
+        if not d or re.search(r"\bnot\b|n't\b", clause, re.I):
+            continue
+        up = d.group(1).lower() in ("above", "passes", "passed") or \
+            d.group(1).lower().startswith("exceed")
+        for lab in (labs or last):
+            if side_of[lab] != up:
+                problems.append(f"it says {lab} is {'above' if up else 'below'} its threshold, which is false")
+    reported_found = " ".join(t for t, _ in facts["statements"] if not t.startswith("No ")).lower()
+    for clause in re.split(r",|;|\bbut\b|\bwhile\b|\bwhereas\b|\bhowever\b", text, flags=re.I):
+        negated = re.search(r"\bnot\b|n't\b|\bno\b|\black\w*|\babsen\w*|\bwithout\b",
+                            re.sub(r"\b(does|do|did) not rule out\b", "", clause, flags=re.I), re.I)
+        # "was also predicted to be in the extracellular space" when Extracellular was not predicted
+        if re.search(r"\bpredict(ed|s|ion)\b", clause, re.I) and not negated:
+            for lab in _labels_in(clause) - set(facts["predicted"]):
+                problems.append(f"it says {lab} was predicted, but it did not pass its threshold")
+        # a check that FOUND a signal must not be described as not finding it
+        if negated:
+            for pat, key in CONCEPTS:
+                m = re.search(pat, clause, re.I)
+                if m and key in reported_found:
+                    problems.append(f"it says there is no {key}, but a pattern check found one")
     if not facts["predicted"] and re.search(
             r"\b(model|it) (predicted|predicts|has predicted)\b(?! no)|\bpredicted (to be|that)\b",
             text, re.I):
@@ -359,8 +394,37 @@ def _content_words(sent):
     return {w for w in re.findall(r"[a-z]+", sent.lower()) if w not in _STOP}
 
 
+def _label_word(lab):
+    return "Cell membrane" if lab == "Cell membrane" else lab.split("/")[0].split(" ")[0]
+
+
+# other ways the LLM names each compartment (whole words; signal names are left out on purpose,
+# so "nuclear localization signal" or "peroxisomal signal" does not count as the compartment)
+ALIASES = {
+    "Cytoplasm": r"cytoplasm\w*|cytosol\w*",
+    "Nucleus": r"nucle(us|i)|nuclear(?! localization)",
+    "Extracellular": r"extracellular",
+    "Cell membrane": r"cell membrane|plasma membrane",
+    "Mitochondrion": r"mitochondri\w*",
+    "Plastid": r"plastids?|chloroplasts?",
+    "Endoplasmic reticulum": r"endoplasmic|ER(?![- ]retention)",
+    "Lysosome/Vacuole": r"lysosom\w*|vacuol\w*",
+    "Golgi apparatus": r"golgi",
+    "Peroxisome": r"peroxisomes?|peroxisomal(?! (targeting |signal))",
+}
+
+
 def _labels_in(sent):
-    return frozenset(l for l in LABELS if l.split("/")[0].split(" ")[0].lower() in sent.lower())
+    # whole words only: "extracellular" must not count as "cell membrane"
+    found = set()
+    for lab in LABELS:
+        pat = ALIASES.get(lab, re.escape(_label_word(lab)))
+        flags = 0 if lab == "Endoplasmic reticulum" else re.I    # "ER" must stay upper case
+        if lab == "Endoplasmic reticulum":
+            pat = r"(?i:endoplasmic)|ER(?![- ]retention)"
+        if re.search(r"\b(" + pat + r")\b", sent, flags):
+            found.add(lab)
+    return frozenset(found)
 
 
 def salvage(text, facts):
