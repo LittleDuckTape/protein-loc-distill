@@ -1,0 +1,40 @@
+Distillation results (28303 proteins, 5 folds x 3 seeds, alpha in [0.3, 0.5, 0.7] x T in [2.0, 3.0, 5.0], chosen per fold and student on validation, per-class thresholds tuned on validation)
+
+Chosen (alpha, T) per fold:
+  kd_esm650    fold 0: (0.7, 2), fold 1: (0.7, 2), fold 2: (0.7, 2), fold 3: (0.7, 2), fold 4: (0.7, 2)
+  kd_prott5    fold 0: (0.7, 2), fold 1: (0.7, 2), fold 2: (0.7, 2), fold 3: (0.7, 2), fold 4: (0.7, 2)
+  kd_equal     fold 0: (0.7, 2), fold 1: (0.7, 2), fold 2: (0.7, 2), fold 3: (0.7, 2), fold 4: (0.7, 2)
+  kd_entropy   fold 0: (0.7, 2), fold 1: (0.7, 2), fold 2: (0.7, 2), fold 3: (0.7, 2), fold 4: (0.7, 2)
+
+model                    accuracy         macro-F1              MCC
+student_alone      0.430 +- 0.024   0.545 +- 0.009   0.491 +- 0.010
+kd_esm650          0.439 +- 0.018   0.554 +- 0.012   0.502 +- 0.014
+kd_prott5          0.440 +- 0.022   0.554 +- 0.011   0.503 +- 0.014
+kd_equal           0.444 +- 0.021   0.558 +- 0.012   0.506 +- 0.014
+kd_entropy         0.437 +- 0.022   0.558 +- 0.009   0.506 +- 0.012
+teacher_esm650     0.536 +- 0.021   0.640 +- 0.007   0.601 +- 0.011
+teacher_prott5     0.550 +- 0.015   0.645 +- 0.009   0.608 +- 0.011
+
+Paired t-tests across the 5 folds (macro-F1, seed-averaged) and exact McNemar (exact-match correctness, seed 0):
+[RQ1] kd_equal vs kd_esm650: dF1 = +0.0033, t = 1.70, p = 0.1643 | McNemar only-kd_equal 1457, only-kd_esm650 1221, p = 5.522e-06
+[RQ1] kd_equal vs kd_prott5: dF1 = +0.0035, t = 1.92, p = 0.1275 | McNemar only-kd_equal 1569, only-kd_prott5 1230, p = 1.591e-10
+[RQ1] kd_entropy vs kd_esm650: dF1 = +0.0034, t = 1.28, p = 0.2703 | McNemar only-kd_entropy 1329, only-kd_esm650 1413, p = 0.1129
+[RQ1] kd_entropy vs kd_prott5: dF1 = +0.0036, t = 1.58, p = 0.1891 | McNemar only-kd_entropy 1311, only-kd_prott5 1292, p = 0.7242
+[RQ2] kd_entropy vs kd_equal: dF1 = +0.0001, t = 0.06, p = 0.9552 | McNemar only-kd_entropy 1062, only-kd_equal 1382, p = 1.035e-10
+[vs baseline] kd_entropy vs student_alone: dF1 = +0.0130, t = 5.77, p = 0.0045 | McNemar only-kd_entropy 2061, only-student_alone 1871, p = 0.002573
+[vs baseline] kd_equal vs student_alone: dF1 = +0.0129, t = 4.81, p = 0.0086 | McNemar only-kd_equal 2182, only-student_alone 1672, p = 2.197e-16
+
+Mean F1 per compartment:
+compartment               student_alone      kd_esm650      kd_prott5       kd_equal     kd_entropy teacher_esm650 teacher_prott5
+Cytoplasm                         0.706          0.710          0.711          0.712          0.711          0.744          0.752
+Nucleus                           0.741          0.746          0.746          0.747          0.747          0.787          0.798
+Extracellular                     0.824          0.822          0.822          0.822          0.826          0.860          0.862
+Cell membrane                     0.639          0.649          0.647          0.651          0.649          0.692          0.700
+Mitochondrion                     0.627          0.639          0.641          0.646          0.641          0.750          0.770
+Plastid                           0.681          0.707          0.705          0.710          0.704          0.872          0.902
+Endoplasmic reticulum             0.492          0.494          0.492          0.499          0.496          0.558          0.571
+Lysosome/Vacuole                  0.214          0.243          0.238          0.244          0.249          0.340          0.330
+Golgi apparatus                   0.296          0.322          0.331          0.322          0.317          0.416          0.402
+Peroxisome                        0.226          0.212          0.206          0.223          0.236          0.382          0.369
+
+Entropy weights on test proteins: mean weight ESM-2-650M 0.493, ProtT5 0.507; 36.1% of proteins have one teacher weighted above 0.6
