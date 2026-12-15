@@ -90,7 +90,15 @@ def main():
     ap.add_argument("--T", type=float, default=2.0)
     ap.add_argument("--alpha", type=float, default=0.5)
     ap.add_argument("--max-len", type=int, default=1000)
+    ap.add_argument("--choices", default="", help="distill_alpha_T_choices.csv from distill.py: each variant uses "
+                                                  "the (alpha, T) chosen most often across the 5 folds")
     args = ap.parse_args()
+    setting = {}                                  # variant -> (alpha, T)
+    if args.choices:
+        ch = pd.read_csv(args.choices)
+        for name, g in ch.groupby("model"):
+            setting[name] = tuple(g.groupby(["alpha", "T"]).size().idxmax())
+        print("alpha, T per variant (most common across folds):", setting)
     device = "cuda" if torch.cuda.is_available() else "cpu"
 
     df = pd.read_csv(args.csv)
@@ -121,10 +129,12 @@ def main():
         tlog[name] = z
         print(f"teacher {name}: cross-fitted logits ready")
 
-    p1, p2 = sig(tlog["teacher_esm650"] / args.T), sig(tlog["teacher_prott5"] / args.T)
     w = entropy_weights([sig(tlog["teacher_esm650"]), sig(tlog["teacher_prott5"])])
-    soft = {"student_alone": None, "kd_esm650": p1, "kd_prott5": p2,
-            "kd_equal": 0.5 * p1 + 0.5 * p2, "kd_entropy": w[:, :1] * p1 + w[:, 1:] * p2}
+
+    def soft_for(T):
+        p1, p2 = sig(tlog["teacher_esm650"] / T), sig(tlog["teacher_prott5"] / T)
+        return {"student_alone": None, "kd_esm650": p1, "kd_prott5": p2,
+                "kd_equal": 0.5 * p1 + 0.5 * p2, "kd_entropy": w[:, :1] * p1 + w[:, 1:] * p2}
 
     # proteins for checking the app: one per compartment where possible, from the validation split
     check_idx = []
@@ -141,9 +151,9 @@ def main():
     # 2. students
     os.makedirs(args.out, exist_ok=True)
     for key, name in VARIANTS.items():
-        a = 1.0 if name == "student_alone" else args.alpha
-        z, model = train(Xs, Y, soft[name], tr, va, seed=0, device=device,
-                         alpha=a, T=args.T, hidden=STUDENT_HIDDEN, return_model=True)
+        a, T = (1.0, args.T) if name == "student_alone" else setting.get(name, (args.alpha, args.T))
+        z, model = train(Xs, Y, soft_for(T)[name], tr, va, seed=0, device=device,
+                         alpha=a, T=T, hidden=STUDENT_HIDDEN, return_model=True)
         thr = tune_thresholds(Y[va].astype(int), z[va])
         folder = os.path.join(args.out, key)
         os.makedirs(folder, exist_ok=True)
@@ -161,7 +171,7 @@ def main():
             "head": {"d_in": int(Xs.shape[1]), "hidden": STUDENT_HIDDEN, "d_out": len(LABELS),
                      "layers": "LayerNorm -> Linear -> ReLU -> Dropout(0.2) -> Linear"},
             "output": "sigmoid per label (independent probabilities, multi-label)",
-            "distillation": None if name == "student_alone" else {"T": args.T, "alpha": a},
+            "distillation": None if name == "student_alone" else {"T": float(T), "alpha": float(a)},
         }
         with open(os.path.join(folder, "config.json"), "w") as f:
             json.dump(cfg, f, indent=2)

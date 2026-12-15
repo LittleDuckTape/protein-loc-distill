@@ -136,9 +136,14 @@ def main():
     ap.add_argument("--seeds", type=int, default=3)
     ap.add_argument("--T", type=float, default=2.0)
     ap.add_argument("--alpha", type=float, default=0.5)
+    ap.add_argument("--alphas", default="", help="grid of alphas, e.g. 0.3,0.5,0.7: chosen per fold and student on validation")
+    ap.add_argument("--Ts", default="", help="grid of temperatures, e.g. 1,2,4: chosen per fold and student on validation")
     ap.add_argument("--thresholds", choices=["fixed", "tuned"], default="fixed",
                     help="fixed: 0.5 for every class; tuned: per-class thresholds chosen on the validation split")
     args = ap.parse_args()
+    alphas = [float(x) for x in args.alphas.split(",") if x] or [args.alpha]
+    Ts = [float(x) for x in args.Ts.split(",") if x] or [args.T]
+    grid = [(a, t) for a in alphas for t in Ts]
     os.makedirs(args.out, exist_ok=True)
     device = "cuda" if torch.cuda.is_available() else "cpu"
 
@@ -148,12 +153,13 @@ def main():
     Xs = np.load(os.path.join(args.emb, "esm2_8m.npy"))
     Xt = {k: np.load(os.path.join(args.emb, f"{m}.npy")) for k, m in TEACHERS.items()}
     assert len(Xs) == len(df) and all(len(x) == len(df) for x in Xt.values()), "embedding rows != CSV rows"
-    print(f"{len(df)} proteins, device {device}, T={args.T}, alpha={args.alpha}, seeds={args.seeds}")
+    print(f"{len(df)} proteins, device {device}, seeds={args.seeds}, "
+          + (f"T={args.T}, alpha={args.alpha}" if len(grid) == 1 else f"grid alpha {alphas} x T {Ts} (chosen on validation)"))
 
     def thresholds(z, va):
         return tune_thresholds(Y[va].astype(int), z[va]) if args.thresholds == "tuned" else None
 
-    rows, correct, weight_log, thr_log = [], {}, [], []
+    rows, correct, weight_log, thr_log, choice_log = [], {}, [], [], []
     for f in sorted(np.unique(fold)):
         te = np.where(fold == f)[0]
         rest = np.where(fold != f)[0]
@@ -183,19 +189,41 @@ def main():
             correct.setdefault(name, {})[f] = c
             print(f"fold {f} {name:16s} macro-F1 {m['macro_f1']:.3f}")
 
-        # soft targets
-        p1, p2 = sig(tlog["teacher_esm650"] / args.T), sig(tlog["teacher_prott5"] / args.T)
+        # soft targets (the temperature also softens the teachers' outputs, so one set per T)
         w = entropy_weights([sig(tlog["teacher_esm650"]), sig(tlog["teacher_prott5"])])
         weight_log.append([w[te, 0].mean(), (np.abs(w[te, 0] - 0.5) > 0.1).mean()])
-        soft = {"student_alone": None, "kd_esm650": p1, "kd_prott5": p2,
-                "kd_equal": 0.5 * p1 + 0.5 * p2,
-                "kd_entropy": w[:, :1] * p1 + w[:, 1:] * p2}
+
+        def soft_for(T):
+            p1, p2 = sig(tlog["teacher_esm650"] / T), sig(tlog["teacher_prott5"] / T)
+            return {"student_alone": None, "kd_esm650": p1, "kd_prott5": p2,
+                    "kd_equal": 0.5 * p1 + 0.5 * p2,
+                    "kd_entropy": w[:, :1] * p1 + w[:, 1:] * p2}
+        softs = {T: soft_for(T) for T in sorted({t for _, t in grid})}
+
+        # choose (alpha, T) for each distilled student on the VALIDATION proteins only (seed 0);
+        # the test fold is never looked at here
+        chosen = {"student_alone": (1.0, grid[0][1])}
+        for name in STUDENTS[1:]:
+            if len(grid) == 1:
+                chosen[name] = grid[0]
+                continue
+            scores = []
+            for a, T in grid:
+                z = train(Xs, Y, softs[T][name], tr, va, seed=0, device=device, alpha=a, T=T)
+                thr = tune_thresholds(Y[va].astype(int), z[va])
+                scores.append(metrics(Y[va].astype(int), z[va], thr)[0]["macro_f1"])
+            chosen[name] = grid[int(np.argmax(scores))]
+            choice_log.append({"fold": f, "model": name, "alpha": chosen[name][0], "T": chosen[name][1],
+                               "val_macro_f1": round(max(scores), 4),
+                               **{f"val_a{a}_T{T}": round(sc, 4) for (a, T), sc in zip(grid, scores)}})
+            print(f"fold {f} {name}: chose alpha={chosen[name][0]}, T={chosen[name][1]} "
+                  f"(validation macro-F1 {max(scores):.3f})")
 
         # 2. students
         for s in range(args.seeds):
             for name in STUDENTS:
-                a = 1.0 if name == "student_alone" else args.alpha
-                z = train(Xs, Y, soft[name], tr, va, seed=s, device=device, alpha=a, T=args.T)
+                a, T = chosen[name]
+                z = train(Xs, Y, softs[T][name], tr, va, seed=s, device=device, alpha=a, T=T)
                 thr = thresholds(z, va)
                 m, c = metrics(Y[te].astype(int), z[te], thr)
                 rows.append({"fold": f, "seed": s, "model": name, **m})
@@ -210,6 +238,8 @@ def main():
     runs.to_csv(os.path.join(args.out, "distill_runs.csv"), index=False)
     if thr_log:
         pd.DataFrame(thr_log).to_csv(os.path.join(args.out, "distill_thresholds.csv"), index=False)
+    if choice_log:
+        pd.DataFrame(choice_log).to_csv(os.path.join(args.out, "distill_alpha_T_choices.csv"), index=False)
     order = STUDENTS + list(TEACHERS)
     summ = runs.groupby("model")[["accuracy", "macro_f1", "mcc"]].agg(["mean", "std"]).reindex(order)
     summ.to_csv(os.path.join(args.out, "distill_summary.csv"))
@@ -222,7 +252,16 @@ def main():
              ("RQ2", "kd_entropy", "kd_equal"),
              ("vs baseline", "kd_entropy", "student_alone"), ("vs baseline", "kd_equal", "student_alone")]
     thr_txt = "per-class thresholds tuned on validation" if args.thresholds == "tuned" else "threshold 0.5"
-    lines = [f"Distillation results ({len(df)} proteins, 5 folds x {args.seeds} seeds, T={args.T}, alpha={args.alpha}, {thr_txt})", ""]
+    hp_txt = (f"T={args.T}, alpha={args.alpha}" if len(grid) == 1
+              else f"alpha in {alphas} x T in {Ts}, chosen per fold and student on validation")
+    lines = [f"Distillation results ({len(df)} proteins, 5 folds x {args.seeds} seeds, {hp_txt}, {thr_txt})", ""]
+    if choice_log:
+        ch = pd.DataFrame(choice_log)
+        lines.append("Chosen (alpha, T) per fold:")
+        for name in STUDENTS[1:]:
+            c = ch[ch.model == name]
+            lines.append(f"  {name:12s} " + ", ".join(f"fold {r.fold}: ({r.alpha:g}, {r.T:g})" for r in c.itertuples()))
+        lines.append("")
     lines.append(f"{'model':16s} {'accuracy':>16s} {'macro-F1':>16s} {'MCC':>16s}")
     for mdl in order:
         r = summ.loc[mdl]
